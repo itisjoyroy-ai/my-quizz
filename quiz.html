@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JOYS TUITION - Secure Portal</title>
+    <style>
+        :root { --primary: #2563eb; --danger: #dc2626; --success: #16a34a; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 20px; }
+        .quiz-card { background: white; width: 100%; max-width: 650px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); overflow: hidden; }
+        .top-bar { background: #1e293b; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .timer-box { background: rgba(220, 38, 38, 0.2); padding: 5px 12px; border-radius: 6px; border: 1px solid var(--danger); font-weight: bold; color: #fca5a5; }
+        .content { padding: 30px; }
+        .q-text { font-size: 1.4rem; color: #1e293b; margin-bottom: 25px; font-weight: 600; }
+        .option { display: block; padding: 16px; margin-bottom: 12px; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; transition: 0.2s; font-size: 1.1rem; }
+        .option:hover { border-color: var(--primary); background: #eff6ff; }
+        .option.active { border-color: var(--primary); background: var(--primary); color: white; }
+        #btn-action { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 10px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-top: 15px; }
+        #btn-action:disabled { background: #94a3b8; cursor: not-allowed; }
+        .overlay { display: none; text-align: center; padding: 50px 20px; }
+        .overlay h1 { color: var(--danger); font-size: 2rem; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-card">
+    <div id="quiz-ui">
+        <div class="top-bar">
+            <span id="q-progress">Question 1/5</span>
+            <div class="timer-box">⏳ <span id="timer">10:00</span></div>
+        </div>
+        <div class="content">
+            <div class="q-text" id="question">Loading...</div>
+            <div id="options-list"></div>
+            <button id="btn-action" onclick="handleNext()" disabled>Confirm & Next</button>
+        </div>
+    </div>
+
+    <div id="lock-ui" class="overlay">
+        <h1 id="lock-title">Exam Terminated</h1>
+        <p id="lock-msg">You violated exam rules or the time expired.</p>
+        <div id="score-display" style="font-size: 3rem; margin-top: 20px;"></div>
+    </div>
+</div>
+
+<script>
+    // 1. CONFIGURATION
+    const questions = [
+        { q: "What is 10% of 500?", a: ["50", "10", "5", "100"], c: "50" },
+        { q: "Which gas do plants absorb?", a: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], c: "Carbon Dioxide" },
+        { q: "The sum of angles in a triangle is?", a: ["90°", "180°", "360°", "270°"], c: "180°" }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+    let selected = null;
+    let timeLeft = 600; // 10 minutes
+
+    // 2. SECURITY: ONE-TIME ACCESS
+    if (localStorage.getItem("exam_done") === "true") {
+        showLock("Already Submitted", "This exam can only be taken once.");
+    }
+
+    // 3. SECURITY: ANTI-CHEAT (TAB SWITCH)
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden && !localStorage.getItem("exam_done")) {
+            submitExam("Automatic Termination: Tab Switched");
+        }
+    });
+
+    // 4. TIMER
+    const timerInt = setInterval(() => {
+        let m = Math.floor(timeLeft / 60);
+        let s = timeLeft % 60;
+        document.getElementById('timer').innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+        if (timeLeft <= 0) submitExam("Time Over");
+        timeLeft--;
+    }, 1000);
+
+    // 5. CORE LOGIC
+    function loadQ() {
+        const data = questions[currentIdx];
+        document.getElementById('q-progress').innerText = `Question ${currentIdx + 1}/${questions.length}`;
+        document.getElementById('question').innerText = data.q;
+        const list = document.getElementById('options-list');
+        list.innerHTML = "";
+        selected = null;
+        document.getElementById('btn-action').disabled = true;
+
+        data.a.forEach(opt => {
+            const div = document.createElement('div');
+            div.className = 'option';
+            div.innerText = opt;
+            div.onclick = () => {
+                document.querySelectorAll('.option').forEach(el => el.classList.remove('active'));
+                div.classList.add('active');
+                selected = opt;
+                document.getElementById('btn-action').disabled = false;
+            };
+            list.appendChild(div);
+        });
+    }
+
+    function handleNext() {
+        if (selected === questions[currentIdx].c) score++;
+        
+        currentIdx++;
+        if (currentIdx < questions.length) {
+            loadQ();
+            if (currentIdx === questions.length - 1) document.getElementById('btn-action').innerText = "Submit Exam";
+        } else {
+            submitExam("Completed Successfully");
+        }
+    }
+
+    function submitExam(reason) {
+        clearInterval(timerInt);
+        localStorage.setItem("exam_done", "true");
+        showLock("Exam Finished", reason);
+        document.getElementById('score-display').innerText = `${score} / ${questions.length}`;
+    }
+
+    function showLock(title, msg) {
+        document.getElementById('quiz-ui').style.display = "none";
+        const lock = document.getElementById('lock-ui');
+        lock.style.display = "block";
+        document.getElementById('lock-title

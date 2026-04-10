@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Exam Portal</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .quiz-container { background: white; padding: 30px; border-radius: 12px; shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 600px; position: relative; }
+        .timer { font-size: 20px; font-weight: bold; color: #d9534f; text-align: right; margin-bottom: 10px; }
+        .question { font-size: 1.2rem; margin-bottom: 20px; }
+        .option { display: block; background: #f8f9fa; margin: 10px 0; padding: 12px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; }
+        .selected { background: #007bff; color: white; border-color: #007bff; }
+        #submit-btn { width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 20px; }
+        .locked-msg { color: red; text-align: center; font-weight: bold; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container" id="main-container">
+    <div class="timer">Time Left: <span id="time-display">10:00</span></div>
+    
+    <div id="quiz-content">
+        <div class="question">Q1. What is the square root of 144?</div>
+        <div id="options">
+            <div class="option" onclick="selectOpt(this, 10)">10</div>
+            <div class="option" onclick="selectOpt(this, 12)">12</div>
+            <div class="option" onclick="selectOpt(this, 14)">14</div>
+            <div class="option" onclick="selectOpt(this, 16)">16</div>
+        </div>
+        <button id="submit-btn" onclick="finishQuiz('Submitted by User')">Finish Exam</button>
+    </div>
+
+    <div id="locked-screen" class="locked-msg">
+        <h1>EXAM LOCKED</h1>
+        <p>You attempted to switch tabs or the time ran out. This exam is for one-time use only.</p>
+    </div>
+</div>
+
+<script>
+    // --- 1. ONE-TIME USE CHECK ---
+    if (localStorage.getItem("examUsed") === "true") {
+        document.getElementById('quiz-content').style.display = "none";
+        document.getElementById('locked-screen').style.display = "block";
+    }
+
+    // --- 2. TIMER LOGIC (10 Minutes) ---
+    let timeLeft = 600; // 600 seconds = 10 mins
+    const timerElement = document.getElementById('time-display');
+
+    const timerInterval = setInterval(() => {
+        let minutes = Math.floor(timeLeft / 60);
+        let seconds = timeLeft % 60;
+        timerElement.innerText = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            finishQuiz("Time Expired");
+        }
+        timeLeft--;
+    }, 1000);
+
+    // --- 3. ANTI-CHEAT (TAB SWITCH) ---
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            finishQuiz("Tab Switched/Cheating Attempted");
+        }
+    });
+
+    function selectOpt(el, val) {
+        document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+        el.classList.add('selected');
+    }
+
+    function finishQuiz(reason) {
+        clearInterval(timerInterval);
+        // Mark as used so they can't log in again
+        localStorage.setItem("examUsed", "true");
+        
+        document.getElementById('quiz-content').style.display = "none";
+        const lockScreen = document.getElementById('locked-screen');
+        lockScreen.style.display = "block";
+        lockScreen.innerHTML = `<h1>Exam Finished</h1><p>Reason: ${reason}</p><p>Your result has been recorded. You cannot take this test again.</p>`;
+        
+        // Logic to send data to your Google Sheet would go here
+        console.log("Exam Data Saved");
+    }
+</script>
+
+</body>
+</html>
